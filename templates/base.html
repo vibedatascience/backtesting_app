@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BACKTESTING TERMINAL</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      :root {
+        --bg-primary: #000000;
+        --bg-secondary: #0a0a0a;
+        --bg-tertiary: #141414;
+        --border-color: #1a1a1a;
+        --border-highlight: #2a2a2a;
+        --text-primary: #e0e0e0;
+        --text-secondary: #999999;
+        --text-tertiary: #666666;
+        --accent-cyan: #00d4ff;
+        --accent-green: #00ff88;
+        --accent-red: #ff3366;
+        --accent-yellow: #ffbb00;
+        --accent-orange: #ff6600;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background-color: var(--bg-primary);
+        color: var(--text-primary);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        line-height: 1.6;
+        overflow-x: hidden;
+      }
+
+      .terminal-header {
+        background: linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+        border-bottom: 1px solid var(--border-highlight);
+        padding: 1rem 0;
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        backdrop-filter: blur(10px);
+      }
+
+      .terminal-header .container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .terminal-brand {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 1.2rem;
+        font-weight: 700;
+        letter-spacing: 2px;
+        color: var(--accent-cyan);
+        text-decoration: none;
+        text-transform: uppercase;
+        transition: all 0.3s ease;
+      }
+
+      .terminal-brand:hover {
+        color: var(--accent-green);
+        text-shadow: 0 0 10px var(--accent-green);
+      }
+
+      .terminal-brand::before {
+        content: '█ ';
+        color: var(--accent-green);
+        animation: blink 1.5s infinite;
+      }
+
+      @keyframes blink {
+        0%, 50%, 100% { opacity: 1; }
+        25%, 75% { opacity: 0; }
+      }
+
+      .terminal-time {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        letter-spacing: 1px;
+      }
+
+      .container {
+        max-width: 1400px;
+      }
+
+      .card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-highlight);
+        border-radius: 0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+        transition: all 0.3s ease;
+      }
+
+      .card:hover {
+        border-color: var(--border-color);
+        box-shadow: 0 4px 16px rgba(0, 212, 255, 0.1);
+      }
+
+      .card-body {
+        padding: 1.5rem;
+      }
+
+      .card-title {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.9rem;
+        font-weight: 600;
+        letter-spacing: 1px;
+        color: var(--accent-cyan);
+        text-transform: uppercase;
+        margin-bottom: 1rem;
+        border-bottom: 1px solid var(--border-highlight);
+        padding-bottom: 0.5rem;
+      }
+
+      h1, h2, h3, h4, h5, h6 {
+        font-weight: 600;
+        letter-spacing: 0.5px;
+      }
+
+      .form-label {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 0.5rem;
+      }
+
+      .form-control, .form-select, textarea {
+        background-color: var(--bg-tertiary);
+        border: 1px solid var(--border-highlight);
+        border-radius: 0;
+        color: var(--text-primary);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.9rem;
+        padding: 0.75rem;
+        transition: all 0.3s ease;
+      }
+
+      .form-control:focus, .form-select:focus, textarea:focus {
+        background-color: var(--bg-secondary);
+        border-color: var(--accent-cyan);
+        color: var(--text-primary);
+        box-shadow: 0 0 0 0.2rem rgba(0, 212, 255, 0.15);
+        outline: none;
+      }
+
+      .form-control::placeholder {
+        color: var(--text-tertiary);
+      }
+
+      .btn {
+        border-radius: 0;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        padding: 0.75rem 2rem;
+        border: 1px solid;
+        transition: all 0.3s ease;
+      }
+
+      .btn-primary {
+        background: var(--accent-cyan);
+        border-color: var(--accent-cyan);
+        color: var(--bg-primary);
+      }
+
+      .btn-primary:hover, .btn-primary:focus {
+        background: var(--accent-green);
+        border-color: var(--accent-green);
+        color: var(--bg-primary);
+        box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+      }
+
+      .btn-success {
+        background: transparent;
+        border-color: var(--accent-green);
+        color: var(--accent-green);
+      }
+
+      .btn-success:hover, .btn-success:focus {
+        background: var(--accent-green);
+        border-color: var(--accent-green);
+        color: var(--bg-primary);
+        box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+      }
+
+      .table {
+        color: var(--text-primary);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.85rem;
+      }
+
+      .table thead th {
+        background-color: var(--bg-tertiary);
+        border-bottom: 2px solid var(--accent-cyan);
+        color: var(--accent-cyan);
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        padding: 1rem 0.75rem;
+        border-top: none;
+      }
+
+      .table tbody td {
+        background-color: var(--bg-secondary);
+        border-bottom: 1px solid var(--border-highlight);
+        padding: 0.75rem;
+        vertical-align: middle;
+      }
+
+      .table tbody tr:hover td {
+        background-color: var(--bg-tertiary);
+      }
+
+      .table-primary td {
+        background-color: var(--bg-tertiary) !important;
+        border-top: 2px solid var(--accent-cyan);
+        border-bottom: 2px solid var(--accent-cyan);
+        font-weight: 600;
+      }
+
+      .text-success {
+        color: var(--accent-green) !important;
+      }
+
+      .text-danger {
+        color: var(--accent-red) !important;
+      }
+
+      .text-primary {
+        color: var(--accent-cyan) !important;
+      }
+
+      .font-weight-bold {
+        font-weight: 700;
+      }
+
+      .alert {
+        border-radius: 0;
+        border-left: 3px solid;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.85rem;
+      }
+
+      .alert-info {
+        background-color: rgba(0, 212, 255, 0.1);
+        border-color: var(--accent-cyan);
+        color: var(--accent-cyan);
+      }
+
+      .alert-success {
+        background-color: rgba(0, 255, 136, 0.1);
+        border-color: var(--accent-green);
+        color: var(--accent-green);
+      }
+
+      .alert-danger {
+        background-color: rgba(255, 51, 102, 0.1);
+        border-color: var(--accent-red);
+        color: var(--accent-red);
+      }
+
+      textarea {
+        font-family: 'IBM Plex Mono', monospace !important;
+        line-height: 1.8;
+      }
+
+      .terminal-divider {
+        height: 1px;
+        background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+        margin: 2rem 0;
+      }
+
+      /* Scrollbar styling */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: var(--bg-primary);
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: var(--border-highlight);
+        border-radius: 0;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--accent-cyan);
+      }
+    </style>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <header class="terminal-header">
+        <div class="container">
+            <a class="terminal-brand" href="/">BACKTEST_TERMINAL</a>
+            <div class="terminal-time" id="terminal-time"></div>
+        </div>
+    </header>
+
+    <div class="container mt-4">
+        {% block content %}
+        {% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/js/all.min.js"></script>
+    <script>
+        // Update time display
+        function updateTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', {
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            const dateStr = now.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: '2-digit'
+            });
+            document.getElementById('terminal-time').textContent = `${dateStr} ${timeStr}`;
+        }
+        updateTime();
+        setInterval(updateTime, 1000);
+    </script>
+</body>
+</html>

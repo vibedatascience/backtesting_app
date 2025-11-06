@@ -1,0 +1,141 @@
+# Install required libraries
+!pip install yfinance
+!pip uninstall -y yfinance
+!pip install yfinance --upgrade
+import yfinance as yf
+import pandas as pd
+import numpy as np
+
+
+def calculate_rsi(data, window=10):
+    delta = data['Close'].diff()
+    gain = delta.where(delta > 0, 0)
+    loss = -delta.where(delta < 0, 0)
+
+    avg_gain = gain.ewm(com=window-1, min_periods=window).mean()
+    avg_loss = loss.ewm(com=window-1, min_periods=window).mean()
+
+    rs = avg_gain / avg_loss
+    rsi = 100 - (100 / (1 + rs))
+    return rsi.round(2)
+
+def fetch_and_process_stock_data(start_date, end_date):
+    """
+    Fetch and process stock data for given date range.
+    """
+    # Calculate the start date to include 365 days of past data
+    extended_start_date = (pd.to_datetime(start_date) - pd.Timedelta(days=365)).strftime('%Y-%m-%d')
+
+    # List of tickers
+    tickers = [
+        'XLU', 'XLP', 'XLF', 'SPY', 'IWM', 'XLI', 'XLB', 'XLV', 'XLK', 'XLC', 'IYC', 'XLY', 'IYT',
+        'XLE', 'SPY', 'QQQ', 'SQQQ', 'UVXY', 'TLT', 'TQQQ', 'VGT', 'UPRO'
+    ]
+
+    # Fetch data from yfinance
+    data = yf.download(tickers, start=extended_start_date, end=end_date, group_by='ticker')
+
+    # Normalize and process data
+    all_data = []
+
+    for ticker in tickers:
+        ticker_data = data[ticker].copy()
+        ticker_data['Ticker'] = ticker
+
+        # Calculate RSI and moving averages
+        ticker_data['10_day_RSI'] = calculate_rsi(ticker_data, window=10)
+        ticker_data['20_day_RSI'] = calculate_rsi(ticker_data, window=20)
+        ticker_data['225_day_MA'] = ticker_data['Close'].rolling(window=225).mean().round(2)
+        ticker_data['200_day_MA'] = ticker_data['Close'].rolling(window=200).mean().round(2)
+        ticker_data['20_day_MA'] = ticker_data['Close'].rolling(window=20).mean().round(2)
+
+        # Round numeric columns to 2 decimals
+        numeric_cols = ['Open', 'High', 'Low', 'Close']
+        ticker_data[numeric_cols] = ticker_data[numeric_cols].round(2)
+
+        # Reset index for easier merging later
+        ticker_data.reset_index(inplace=True)
+        ticker_data['Date'] = ticker_data['Date'].dt.strftime('%Y-%m-%d')
+
+        # Append processed data
+        all_data.append(ticker_data)
+
+    # Combine all tickers into one DataFrame
+    final_data = pd.concat(all_data, ignore_index=True)
+
+    # Drop rows with NaN values
+    final_data.dropna(inplace=True)
+
+    return final_data
+
+# Example user inputs
+start_date = "2011-01-01"
+end_date = "2025-12-31"
+
+# Fetch and process data
+data = fetch_and_process_stock_data(start_date, end_date)
+
+# Display first few rows for confirmation
+print(data.head())
+
+
+from ipywidgets import widgets
+from IPython.display import display
+
+# List of tickers
+tickers = [
+    'XLU', 'XLP', 'XLF', 'SPY', 'IWM', 'XLI', 'XLB', 'XLV', 'XLK', 'XLC', 'IYC', 'XLY', 'IYT',
+    'XLE', 'SPY', 'QQQ', 'SQQQ', 'UVXY', 'TLT', 'TQQQ', 'UPRO'
+]
+
+def display_stock_data(data):
+    """
+    Allows the user to input a date range and select a stock to view the collected data.
+    """
+    # Widgets for user input
+    start_date_widget = widgets.Text(
+        value="2025-01-01",
+        description="Start Date:",
+        placeholder="YYYY-MM-DD"
+    )
+    end_date_widget = widgets.Text(
+        value="2025-12-31",
+        description="End Date:",
+        placeholder="YYYY-MM-DD"
+    )
+    stock_widget = widgets.Dropdown(
+        options=tickers,
+        description="Stock:",
+        value='SPY'
+    )
+
+    display_button = widgets.Button(description="Display Data")
+
+    # Display widgets
+    display(start_date_widget, end_date_widget, stock_widget, display_button)
+
+    # Function to filter and display the data
+    def on_display_button_click(b):
+        start_date = start_date_widget.value
+        end_date = end_date_widget.value
+        selected_stock = stock_widget.value
+
+        try:
+            # Filter the data
+            filtered_data = data[(data['Ticker'] == selected_stock) &
+                                 (data['Date'] >= start_date) &
+                                 (data['Date'] <= end_date)]
+
+            # Display the data
+            if not filtered_data.empty:
+                display(filtered_data)
+            else:
+                print(f"No data available for {selected_stock} in the given date range.")
+        except Exception as e:
+            print(f"Error: {e}")
+
+    # Attach the button click event
+    display_button.on_click(on_display_button_click)
+
+# Call the function to enable user interaction
+display_stock_data(data)

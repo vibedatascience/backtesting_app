@@ -1,0 +1,1460 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="terminal-header-section mb-5">
+        <h1 class="terminal-title">STRATEGY CONFIGURATION</h1>
+        <p class="terminal-subtitle">Define parameters and trading logic for backtesting simulation</p>
+    </div>
+
+    <form id="backtestForm">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Timeframe Parameters</h5>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="start_date" class="form-label">Start Date</label>
+                        <input type="date" class="form-control" id="start_date" name="start_date" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="end_date" class="form-label">End Date</label>
+                        <input type="date" class="form-control" id="end_date" name="end_date" required>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Technical Indicators</h5>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label for="long_ma" class="form-label">Long Moving Average</label>
+                        <input type="number" class="form-control" id="long_ma" name="long_ma" value="225" required>
+                        <small class="text-muted">Period: Days</small>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label for="short_ma" class="form-label">Short Moving Average</label>
+                        <input type="number" class="form-control" id="short_ma" name="short_ma" value="20" required>
+                        <small class="text-muted">Period: Days</small>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label for="rsi" class="form-label">RSI Window</label>
+                        <input type="number" class="form-control" id="rsi" name="rsi" value="10" required>
+                        <small class="text-muted">Period: Days</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Trading Logic</h5>
+                <label for="custom_logic" class="form-label">Strategy Rules (Natural Language or Code)</label>
+                <textarea class="form-control terminal-textarea" id="custom_logic" name="custom_logic" rows="14" placeholder="Describe your trading strategy... Try: 'Do something crazy with NVDA' or define specific conditions" required>SPY_Close > SPY_Long_MA & QQQ_RSI > 79 ` UVXY
+SPY_Close > SPY_Long_MA & SPY_RSI > 80 ` UVXY
+SPY_Close > SPY_Long_MA & TQQQ_SuperTrend == 1 ` TQQQ
+SPY_Close > SPY_Long_MA & TQQQ_SuperTrend == 0 ` CASH
+SPY_Close <= SPY_Long_MA & QQQ_RSI < 34 ` TQQQ
+SPY_Close <= SPY_Long_MA & SPY_RSI < 31 ` UPRO
+SPY_Close <= SPY_Long_MA & QQQ_Close <= QQQ_Short_MA & !SQQQ_RSI.isna() & !TLT_RSI.isna() & SQQQ_RSI > TLT_RSI ` SQQQ
+SPY_Close <= SPY_Long_MA & QQQ_Close <= QQQ_Short_MA & !SQQQ_RSI.isna() & !TLT_RSI.isna() & SQQQ_RSI < TLT_RSI `TLT
+SPY_Close <= SPY_Long_MA & SQQQ_RSI < 31 ` SQQQ
+default ` TQQQ</textarea>
+                <small class="text-muted d-block mt-2">
+                    <i class="fas fa-info-circle"></i> AI-powered parsing supports natural language. Example: "Buy TQQQ when SPY crosses above 200-day MA"
+                </small>
+            </div>
+        </div>
+
+        <div class="text-center mb-5">
+            <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+                <i class="fas fa-play"></i> <span id="btnText">Execute Backtest</span>
+            </button>
+        </div>
+    </form>
+
+    <!-- Loading indicator -->
+    <div id="loadingIndicator" style="display: none;" class="text-center mb-5">
+        <div class="spinner"></div>
+        <p class="loading-text">Running backtest simulation...</p>
+    </div>
+
+    <!-- Results section -->
+    <div id="resultsSection" style="display: none;">
+        <div class="terminal-divider"></div>
+
+        <div class="terminal-header-section mb-4">
+            <h1 class="terminal-title">BACKTEST RESULTS</h1>
+            <p class="terminal-subtitle">Performance analysis and benchmark comparison</p>
+        </div>
+
+        <!-- Strategy Reasoning Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card chart-card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-brain"></i> Strategy Reasoning</h5>
+                        <div id="strategy-reasoning" style="font-family: 'IBM Plex Mono', monospace; font-size: 0.9rem; color: #e0e0e0; line-height: 1.6; padding: 1rem; background: rgba(0, 212, 255, 0.05); border-left: 3px solid #00d4ff; border-radius: 4px;">
+                            Loading strategy analysis...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card chart-card">
+                    <div class="card-body">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <h5 class="card-title" style="margin-bottom: 0;"><i class="fas fa-chart-line"></i> Portfolio Value Over Time</h5>
+                            <div class="benchmark-toggles">
+                                <span style="color: #666; font-size: 0.65rem; margin-right: 0.75rem; font-family: 'IBM Plex Mono', monospace; text-transform: uppercase;">Compare:</span>
+                                <div id="all-toggles" style="display: inline-flex; gap: 0.5rem;"></div>
+                            </div>
+                        </div>
+                        <div id="portfolio-chart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card performance-card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-robot"></i> Your Strategy Performance</h5>
+                        <div class="metric-container">
+                            <div class="metric-item">
+                                <span class="metric-label">Final Value</span>
+                                <span class="metric-value text-primary" id="finalValue"></span>
+                            </div>
+                            <div class="metric-item">
+                                <span class="metric-label">Return (ROI)</span>
+                                <span class="metric-value" id="roiValue"></span>
+                            </div>
+                        </div>
+                        <button class="btn btn-success btn-sm mt-3 w-100" onclick="downloadResults()">
+                            <i class="fas fa-download"></i> Export Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card benchmark-card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-chart-bar"></i> Benchmark Comparison</h5>
+                        <table class="table benchmark-table" id="benchmarkTable">
+                            <thead>
+                                <tr>
+                                    <th>Symbol</th>
+                                    <th class="text-end">Final Value</th>
+                                    <th class="text-end">ROI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="benchmarkTableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card chart-card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-calendar-alt"></i> Yearly Performance</h5>
+                        <div id="yearly-chart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card chart-card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-calendar"></i> Quarterly Performance</h5>
+                        <div id="quarterly-chart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card logic-card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-code"></i> Trading Logic Conditions</h5>
+                        <div class="logic-table-wrapper">
+                            <table class="table logic-table" id="logicTable">
+                                <thead>
+                                    <tr>
+                                        <th>Condition</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="logicTableBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card summary-card mb-4">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-table"></i> Performance Summary</h5>
+                <div class="table-responsive" id="summaryTable">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .terminal-title {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: 3px;
+        color: var(--accent-cyan);
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+        text-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+    }
+
+    .terminal-subtitle {
+        font-family: 'Inter', sans-serif;
+        font-size: 0.95rem;
+        color: var(--text-secondary);
+        margin-bottom: 0;
+        letter-spacing: 0.5px;
+    }
+
+    .terminal-header-section {
+        text-align: center;
+        padding: 2rem 0;
+        border-bottom: 1px solid var(--border-highlight);
+    }
+
+    .terminal-textarea {
+        background-color: #050505 !important;
+        border: 1px solid var(--accent-cyan) !important;
+        font-size: 0.85rem !important;
+        line-height: 1.6 !important;
+    }
+
+    .terminal-textarea:focus {
+        border-color: var(--accent-green) !important;
+        box-shadow: 0 0 0 0.2rem rgba(0, 255, 136, 0.15) !important;
+    }
+
+    .text-muted {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--text-tertiary) !important;
+        margin-top: 0.25rem;
+    }
+
+    .btn-lg {
+        padding: 1rem 3rem;
+        font-size: 1rem;
+    }
+
+    .btn-lg i {
+        margin-right: 0.5rem;
+    }
+
+    .spinner {
+        border: 4px solid var(--bg-tertiary);
+        border-top: 4px solid var(--accent-cyan);
+        border-radius: 50%;
+        width: 50px;
+        height: 50px;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1rem;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+        color: var(--accent-cyan);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 1rem;
+        letter-spacing: 1px;
+    }
+
+    .terminal-divider {
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+        margin: 3rem 0;
+    }
+
+    .chart-container {
+        min-height: 400px;
+        height: auto;
+        width: 100%;
+        overflow: visible;
+        position: relative;
+    }
+
+    #portfolio-chart {
+        min-height: 500px;
+        height: auto;
+        width: 100% !important;
+        overflow: visible;
+        position: relative;
+    }
+
+    #yearly-chart, #quarterly-chart {
+        min-height: 400px;
+        height: auto;
+        width: 100%;
+        overflow: visible;
+        position: relative;
+    }
+
+    .chart-card .card-body {
+        padding: 1.5rem;
+        width: 100%;
+        overflow: visible;
+    }
+
+    /* D3 SVG styling */
+    #portfolio-chart svg, #yearly-chart svg, #quarterly-chart svg {
+        display: block;
+    }
+
+    .grid line {
+        stroke: #1a1a1a;
+    }
+
+    .grid path {
+        stroke-width: 0;
+    }
+
+    .chart-card {
+        background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+    }
+
+    .performance-card, .benchmark-card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-highlight);
+    }
+
+    .metric-container {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+        margin: 1.5rem 0;
+    }
+
+    .metric-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1rem;
+        background: var(--bg-tertiary);
+        border-left: 3px solid var(--accent-cyan);
+    }
+
+    .metric-label {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .metric-value {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 1.8rem;
+        font-weight: 700;
+        letter-spacing: 1px;
+    }
+
+    .ticker-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border-highlight);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 1px;
+        color: var(--accent-cyan);
+    }
+
+    .ticker-highlight {
+        background: var(--accent-cyan);
+        color: var(--bg-primary);
+        border-color: var(--accent-cyan);
+    }
+
+    .strategy-row td {
+        background-color: var(--bg-tertiary) !important;
+        font-weight: 700;
+        border-top: 2px solid var(--accent-cyan) !important;
+    }
+
+    .action-badge {
+        display: inline-block;
+        padding: 0.35rem 1rem;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--accent-green);
+        color: var(--accent-green);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+    }
+
+    /* Performance Summary Table Styling */
+    .performance-summary-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.85rem;
+    }
+
+    .summary-header {
+        background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--bg-secondary) 100%);
+        border-bottom: 2px solid var(--accent-cyan);
+        padding: 1rem 0.75rem;
+        text-align: left;
+        position: relative;
+    }
+
+    .header-content {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+    }
+
+    .header-label {
+        color: var(--accent-cyan);
+        font-weight: 700;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .info-icon {
+        color: var(--text-tertiary);
+        font-size: 0.9rem;
+        cursor: help;
+        margin-left: 0.25rem;
+    }
+
+    .info-icon:hover {
+        color: var(--accent-cyan);
+    }
+
+    .header-definition {
+        color: var(--text-secondary);
+        font-size: 0.7rem;
+        line-height: 1.4;
+        font-weight: 400;
+        font-style: italic;
+        margin-top: 0.25rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--border-highlight);
+    }
+
+    .summary-row {
+        transition: all 0.2s ease;
+    }
+
+    .summary-row.even {
+        background-color: var(--bg-secondary);
+    }
+
+    .summary-row.odd {
+        background-color: var(--bg-primary);
+    }
+
+    .summary-row:hover {
+        background-color: var(--bg-tertiary) !important;
+        transform: scale(1.01);
+        box-shadow: 0 2px 8px rgba(0, 212, 255, 0.1);
+    }
+
+    .summary-cell {
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--border-highlight);
+        color: var(--text-primary);
+    }
+
+    .summary-cell.recommendation .ticker-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--accent-cyan);
+        color: var(--accent-cyan);
+        font-weight: 700;
+        letter-spacing: 1px;
+    }
+
+    .metric-value {
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+
+    .metric-value.positive {
+        color: var(--accent-green);
+    }
+
+    .metric-value.negative {
+        color: var(--accent-red);
+    }
+
+    .summary-cell.trade-count,
+    .summary-cell.median-holding-period {
+        text-align: center;
+        color: var(--text-secondary);
+        font-weight: 500;
+    }
+
+    /* Benchmark Toggle Buttons */
+    .benchmark-toggles {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .benchmark-btn {
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border-highlight);
+        color: var(--text-secondary);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.7rem;
+        font-weight: 600;
+        padding: 0.35rem 0.75rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .benchmark-btn:hover {
+        border-color: var(--accent-cyan);
+        color: var(--accent-cyan);
+    }
+
+    .benchmark-btn.active {
+        background: var(--accent-cyan);
+        border-color: var(--accent-cyan);
+        color: var(--bg-primary);
+        box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+    }
+</style>
+
+<script>
+let resultsData = null;
+
+// Set default dates
+document.addEventListener('DOMContentLoaded', function() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    document.getElementById('start_date').value = `${yyyy}-01-01`;
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    document.getElementById('end_date').value = `${yyyy}-${mm}-${dd}`;
+});
+
+// Handle form submission
+document.getElementById('backtestForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const submitBtn = document.getElementById('submitBtn');
+    const btnText = document.getElementById('btnText');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const resultsSection = document.getElementById('resultsSection');
+
+    // Show loading
+    submitBtn.disabled = true;
+    btnText.textContent = 'Processing...';
+    loadingIndicator.style.display = 'block';
+    resultsSection.style.display = 'none';
+
+    // Get form data
+    const formData = {
+        start_date: document.getElementById('start_date').value,
+        end_date: document.getElementById('end_date').value,
+        long_ma: document.getElementById('long_ma').value,
+        short_ma: document.getElementById('short_ma').value,
+        rsi: document.getElementById('rsi').value,
+        custom_logic: document.getElementById('custom_logic').value
+    };
+
+    try {
+        const response = await fetch('/api/backtest', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData)
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            resultsData = data;
+
+            // CRITICAL: Show results section FIRST so containers have width
+            resultsSection.style.display = 'block';
+
+            // Small delay to let browser reflow and calculate widths
+            setTimeout(() => {
+                displayResults(data);
+                // Scroll to results
+                resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 10);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error running backtest: ' + error.message);
+    } finally {
+        submitBtn.disabled = false;
+        btnText.textContent = 'Execute Backtest';
+        loadingIndicator.style.display = 'none';
+    }
+});
+
+function displayResults(data) {
+    // Update strategy reasoning
+    const reasoningElement = document.getElementById('strategy-reasoning');
+    if (data.reasoning) {
+        reasoningElement.textContent = data.reasoning;
+    } else {
+        reasoningElement.textContent = 'No reasoning provided by the strategy engine.';
+    }
+
+    // Update performance metrics
+    document.getElementById('finalValue').textContent = '$' + data.final_value.toFixed(2);
+    const roiElement = document.getElementById('roiValue');
+    roiElement.textContent = data.roi.toFixed(2) + '%';
+    roiElement.className = 'metric-value ' + (data.roi >= 0 ? 'text-success' : 'text-danger');
+
+    // Update benchmark table
+    const benchmarkBody = document.getElementById('benchmarkTableBody');
+    benchmarkBody.innerHTML = '';
+    for (const [symbol, benchData] of Object.entries(data.benchmarks)) {
+        const row = `
+            <tr>
+                <td><span class="ticker-badge">${symbol}</span></td>
+                <td class="text-end">$${benchData.final_value.toFixed(2)}</td>
+                <td class="text-end ${benchData.roi >= 0 ? 'text-success' : 'text-danger'}">${benchData.roi.toFixed(2)}%</td>
+            </tr>
+        `;
+        benchmarkBody.innerHTML += row;
+    }
+    // Add strategy row
+    benchmarkBody.innerHTML += `
+        <tr class="strategy-row">
+            <td><span class="ticker-badge ticker-highlight">STRATEGY</span></td>
+            <td class="text-end">$${data.final_value.toFixed(2)}</td>
+            <td class="text-end ${data.roi >= 0 ? 'text-success' : 'text-danger'}">${data.roi.toFixed(2)}%</td>
+        </tr>
+    `;
+
+    // Update logic table
+    const logicBody = document.getElementById('logicTableBody');
+    logicBody.innerHTML = '';
+    data.conditions.forEach(([condition, result]) => {
+        logicBody.innerHTML += `
+            <tr>
+                <td class="condition-cell">${condition}</td>
+                <td class="result-cell"><span class="action-badge">${result}</span></td>
+            </tr>
+        `;
+    });
+
+    // Render custom summary table with D3.js
+    renderSummaryTable(data.summary_data);
+
+    // Render D3.js charts
+    console.log('Portfolio data:', data.portfolio_data);
+    console.log('Yearly data:', data.yearly_data);
+    console.log('Quarterly data:', data.quarterly_data);
+
+    // Calculate shared Y-axis scale for yearly and quarterly charts
+    const allPerformanceValues = [...data.yearly_data.values, ...data.quarterly_data.values];
+    const sharedYMin = d3.min(allPerformanceValues);
+    const sharedYMax = d3.max(allPerformanceValues);
+    const sharedRange = sharedYMax - sharedYMin;
+    const sharedYDomain = [
+        sharedYMin < 0 ? sharedYMin - (sharedRange * 0.1) : Math.min(0, sharedYMin),
+        sharedYMax + (sharedRange * 0.1)
+    ];
+
+    console.log('Shared Y-axis domain:', sharedYDomain);
+
+    renderPortfolioChart(data.portfolio_data);
+    renderYearlyChart(data.yearly_data, sharedYDomain);
+    renderQuarterlyChart(data.quarterly_data, sharedYDomain);
+}
+
+// D3.js Portfolio Value Chart
+function renderPortfolioChart(data) {
+    try {
+        console.log('Rendering portfolio chart...');
+        const container = document.getElementById('portfolio-chart');
+        if (!container) {
+            console.error('Portfolio chart container not found');
+            return;
+        }
+        container.innerHTML = '';
+
+    const margin = {top: 20, right: 120, bottom: 40, left: 70};
+    const width = container.parentElement.offsetWidth - margin.left - margin.right;
+    const height = 500 - margin.top - margin.bottom;
+
+    console.log('Portfolio chart - container width:', container.parentElement.offsetWidth, 'calculated width:', width, 'height:', height);
+
+    const svg = d3.select('#portfolio-chart')
+        .append('svg')
+        .attr('width', width + margin.left + margin.right)
+        .attr('height', height + margin.top + margin.bottom)
+        .append('g')
+        .attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Parse dates
+    const parseDate = d3.timeParse('%Y-%m-%d');
+    const chartData = data.dates.map((d, i) => ({
+        date: parseDate(d),
+        value: data.portfolio_values[i],
+        rec: data.recommendations[i]
+    }));
+
+    // Scales
+    const x = d3.scaleTime()
+        .domain(d3.extent(chartData, d => d.date))
+        .range([0, width]);
+
+    const y = d3.scaleLinear()
+        .domain([0, d3.max(chartData, d => d.value) * 1.1])
+        .range([height, 0]);
+
+    // Grid
+    svg.append('g')
+        .attr('class', 'grid')
+        .attr('opacity', 0.1)
+        .call(d3.axisLeft(y).tickSize(-width).tickFormat(''));
+
+    // Color palettes - SEPARATE for shading vs overlay lines
+    const shadingColors = [
+        '#00d4ff', // cyan
+        '#ffbb00', // yellow
+        '#ff6600', // orange
+        '#00ffff', // bright cyan
+        '#88ff00', // lime
+        '#ff00ff', // magenta
+        '#9966ff', // purple
+        '#ffaa00', // amber
+        '#ff0088', // pink
+        '#00aaff', // sky blue
+        '#66ff99', // mint
+        '#ff9966'  // coral
+    ];
+
+    const overlayLineColors = {
+        // Benchmarks
+        'VOO': '#ffd700',    // gold
+        'TQQQ': '#ff3366',   // red
+        'NVDA': '#00ff88',   // green
+        // Holdings will use different colors than shading
+        'SOQQ': '#8b5cf6',   // violet
+        'TLT': '#f97316',    // orange
+        'TQQQ': '#ef4444',   // bright red
+        'UVXY': '#ec4899'    // pink
+    };
+
+    // Programmatically assign colors to unique recommendations
+    const uniqueRecs = [...new Set(chartData.map(d => d.rec))];
+    const colorMap = {};  // For shaded area backgrounds
+
+    // Always make CASH gray
+    if (uniqueRecs.includes('CASH')) {
+        colorMap['CASH'] = 'rgba(153, 153, 153, 0.15)';
+    }
+
+    // Assign SHADING colors to other tickers
+    let shadingIndex = 0;
+    uniqueRecs.forEach(rec => {
+        if (rec !== 'CASH' && !colorMap[rec]) {
+            const baseColor = shadingColors[shadingIndex % shadingColors.length];
+            const rgb = parseInt(baseColor.slice(1), 16);
+            const r = (rgb >> 16) & 255;
+            const g = (rgb >> 8) & 255;
+            const b = rgb & 255;
+            colorMap[rec] = `rgba(${r}, ${g}, ${b}, 0.15)`;
+            shadingIndex++;
+        }
+    });
+
+    // Auto-assign overlay line colors for holdings if not hardcoded
+    uniqueRecs.forEach(rec => {
+        if (rec !== 'CASH' && !overlayLineColors[rec]) {
+            // Use a different color palette for overlay lines
+            const overlayPalette = ['#8b5cf6', '#f97316', '#14b8a6', '#ec4899', '#f59e0b', '#06b6d4'];
+            const idx = Object.keys(overlayLineColors).filter(k => !['VOO', 'TQQQ', 'NVDA'].includes(k)).length;
+            overlayLineColors[rec] = overlayPalette[idx % overlayPalette.length];
+        }
+    });
+
+    console.log('Shading color mapping:', colorMap);
+    console.log('Overlay line colors:', overlayLineColors);
+
+    // Group data by consecutive recommendations for shaded regions
+    const segments = [];
+    let currentSegment = {rec: chartData[0].rec, startIdx: 0};
+
+    for (let i = 1; i < chartData.length; i++) {
+        if (chartData[i].rec !== chartData[i-1].rec) {
+            currentSegment.endIdx = i - 1;
+            segments.push(currentSegment);
+            currentSegment = {rec: chartData[i].rec, startIdx: i};
+        }
+    }
+    currentSegment.endIdx = chartData.length - 1;
+    segments.push(currentSegment);
+
+    // Draw shaded background regions FIRST (so they're behind the line)
+    const maxValue = d3.max(chartData, d => d.value) * 1.1;
+    segments.forEach(segment => {
+        const startDate = chartData[segment.startIdx].date;
+        const endDate = chartData[segment.endIdx].date;
+
+        svg.append('rect')
+            .attr('x', x(startDate))
+            .attr('y', 0)
+            .attr('width', x(endDate) - x(startDate))
+            .attr('height', height)
+            .attr('fill', colorMap[segment.rec])
+            .attr('opacity', 0.3);
+    });
+
+    // Draw single CONTINUOUS line on top of shaded regions
+    const line = d3.line()
+        .x(d => x(d.date))
+        .y(d => y(d.value));
+
+    // Draw STRATEGY line (bold and prominent - UNIQUE WHITE COLOR)
+    svg.append('path')
+        .datum(chartData)
+        .attr('fill', 'none')
+        .attr('stroke', '#ffffff')
+        .attr('stroke-width', 3)
+        .attr('d', line)
+        .attr('class', 'strategy-line');
+
+    // Draw benchmark lines (subtle, dashed, initially hidden - using colors defined earlier)
+    Object.keys(data.benchmarks || {}).forEach(symbol => {
+        const benchData = data.benchmarks[symbol];
+        const benchChartData = benchData.dates.map((d, i) => ({
+            date: parseDate(d),
+            value: benchData.values[i]
+        }));
+
+        svg.append('path')
+            .datum(benchChartData)
+            .attr('class', `benchmark-line benchmark-${symbol.toLowerCase()}`)
+            .attr('fill', 'none')
+            .attr('stroke', overlayLineColors[symbol] || '#00d4ff')
+            .attr('stroke-width', 1.5)
+            .attr('stroke-dasharray', '4,4')
+            .attr('opacity', 0)
+            .attr('d', line);
+    });
+
+    // Draw holdings overlay lines (subtle, dashed, initially hidden)
+    Object.keys(data.holdings || {}).forEach(symbol => {
+        const holdData = data.holdings[symbol];
+        const holdChartData = holdData.dates.map((d, i) => ({
+            date: parseDate(d),
+            value: holdData.values[i]
+        }));
+
+        svg.append('path')
+            .datum(holdChartData)
+            .attr('class', `holding-line holding-${symbol.toLowerCase().replace(/[^a-z0-9]/g, '-')}`)
+            .attr('fill', 'none')
+            .attr('stroke', overlayLineColors[symbol] || '#00d4ff')
+            .attr('stroke-width', 1.5)
+            .attr('stroke-dasharray', '4,4')
+            .attr('opacity', 0)
+            .attr('d', line);
+    });
+
+    // Add invisible overlay for better tooltips
+    const bisectDate = d3.bisector(d => d.date).left;
+
+    // Tooltip
+    const tooltip = d3.select('body').append('div')
+        .attr('class', 'd3-tooltip')
+        .style('position', 'absolute')
+        .style('background', '#141414')
+        .style('border', '1px solid #00d4ff')
+        .style('padding', '10px')
+        .style('border-radius', '0')
+        .style('pointer-events', 'none')
+        .style('opacity', 0)
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '11px')
+        .style('color', '#e0e0e0')
+        .style('z-index', '10000');
+
+    // Focus circle
+    const focus = svg.append('g')
+        .style('opacity', 0);
+
+    focus.append('circle')
+        .attr('r', 5)
+        .attr('fill', '#00d4ff');
+
+    focus.append('line')
+        .attr('class', 'x-hover-line')
+        .attr('stroke', '#00d4ff')
+        .attr('stroke-width', 1)
+        .attr('stroke-dasharray', '3,3');
+
+    // Overlay for mouse tracking
+    svg.append('rect')
+        .attr('width', width)
+        .attr('height', height)
+        .style('fill', 'none')
+        .style('pointer-events', 'all')
+        .on('mouseover', () => {
+            focus.style('opacity', 1);
+            tooltip.style('opacity', 1);
+        })
+        .on('mouseout', () => {
+            focus.style('opacity', 0);
+            tooltip.style('opacity', 0);
+        })
+        .on('mousemove', function(event) {
+            const x0 = x.invert(d3.pointer(event, this)[0]);
+            const i = bisectDate(chartData, x0, 1);
+            const d0 = chartData[i - 1];
+            const d1 = chartData[i];
+            const d = x0 - d0.date > d1.date - x0 ? d1 : d0;
+
+            focus.attr('transform', `translate(${x(d.date)},${y(d.value)})`);
+            focus.select('.x-hover-line')
+                .attr('y1', 0)
+                .attr('y2', height - y(d.value));
+
+            const formatDate = d3.timeFormat('%Y-%m-%d');
+            tooltip
+                .html(`
+                    <div style="margin-bottom: 5px; color: #00d4ff; font-weight: bold;">${formatDate(d.date)}</div>
+                    <div>Portfolio: <span style="color: #00ff88;">$${d.value.toFixed(2)}</span></div>
+                    <div>Holding: <span style="color: ${colorMap[d.rec] || '#00d4ff'}; font-weight: bold;">${d.rec}</span></div>
+                `)
+                .style('left', (event.pageX + 15) + 'px')
+                .style('top', (event.pageY - 28) + 'px');
+        });
+
+    // Axes
+    svg.append('g')
+        .attr('transform', `translate(0,${height})`)
+        .call(d3.axisBottom(x))
+        .style('color', '#999999')
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '10px');
+
+    svg.append('g')
+        .call(d3.axisLeft(y).tickFormat(d => `$${d}`))
+        .style('color', '#999999')
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '10px');
+
+    // Create combined toggle buttons for benchmarks and holdings
+    const allToggles = document.getElementById('all-toggles');
+    allToggles.innerHTML = ''; // Clear existing
+
+    // Add benchmark buttons first
+    const benchmarkSymbols = ['VOO', 'TQQQ', 'NVDA'];
+    benchmarkSymbols.forEach(symbol => {
+        const btn = document.createElement('button');
+        btn.className = 'benchmark-btn';
+        btn.dataset.symbol = symbol;
+        btn.dataset.type = 'benchmark';
+        btn.textContent = symbol;
+        btn.style.borderColor = overlayLineColors[symbol] || '#00d4ff';
+        btn.style.color = overlayLineColors[symbol] || '#00d4ff';
+
+        btn.addEventListener('click', function() {
+            const isActive = this.classList.toggle('active');
+
+            if (isActive) {
+                this.style.background = overlayLineColors[symbol] || '#00d4ff';
+                this.style.color = '#0a0a0a';
+            } else {
+                this.style.background = 'transparent';
+                this.style.color = overlayLineColors[symbol] || '#00d4ff';
+            }
+
+            d3.select(`#portfolio-chart .benchmark-${symbol.toLowerCase()}`)
+                .transition()
+                .duration(300)
+                .attr('opacity', isActive ? 0.7 : 0);
+        });
+
+        allToggles.appendChild(btn);
+    });
+
+    // Add holding buttons
+    const holdingSymbols = Object.keys(data.holdings || {});
+    holdingSymbols.forEach(symbol => {
+        const btn = document.createElement('button');
+        btn.className = 'benchmark-btn';
+        btn.dataset.symbol = symbol;
+        btn.dataset.type = 'holding';
+        btn.textContent = symbol;
+        btn.style.borderColor = overlayLineColors[symbol] || '#00d4ff';
+        btn.style.color = overlayLineColors[symbol] || '#00d4ff';
+
+        btn.addEventListener('click', function() {
+            const isActive = this.classList.toggle('active');
+
+            if (isActive) {
+                this.style.background = overlayLineColors[symbol] || '#00d4ff';
+                this.style.color = '#0a0a0a';
+            } else {
+                this.style.background = 'transparent';
+                this.style.color = overlayLineColors[symbol] || '#00d4ff';
+            }
+
+            const sanitizedSymbol = symbol.toLowerCase().replace(/[^a-z0-9]/g, '-');
+            d3.select(`#portfolio-chart .holding-${sanitizedSymbol}`)
+                .transition()
+                .duration(300)
+                .attr('opacity', isActive ? 0.7 : 0);
+        });
+
+        allToggles.appendChild(btn);
+    });
+
+        console.log('Portfolio chart rendered successfully');
+    } catch (error) {
+        console.error('Error rendering portfolio chart:', error);
+    }
+}
+
+// D3.js Yearly Performance Chart
+function renderYearlyChart(data, sharedYDomain) {
+    try {
+        console.log('Rendering yearly chart...');
+        const container = document.getElementById('yearly-chart');
+        if (!container) {
+            console.error('Yearly chart container not found');
+            return;
+        }
+        container.innerHTML = '';
+
+        if (data.labels.length === 0) {
+            console.warn('No yearly data to display');
+            return;
+        }
+
+    const margin = {top: 20, right: 20, bottom: 50, left: 60};
+    const width = container.parentElement.offsetWidth - margin.left - margin.right;
+    const height = 400 - margin.top - margin.bottom;
+
+    console.log('Yearly chart - container width:', container.parentElement.offsetWidth, 'calculated width:', width, 'height:', height);
+
+    const svg = d3.select('#yearly-chart')
+        .append('svg')
+        .attr('width', width + margin.left + margin.right)
+        .attr('height', height + margin.top + margin.bottom)
+        .append('g')
+        .attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Use shared Y-axis domain
+    const x = d3.scaleBand()
+        .domain(data.labels)
+        .range([0, width])
+        .padding(0.3);
+
+    const y = d3.scaleLinear()
+        .domain(sharedYDomain)
+        .range([height, 0]);
+
+    // Grid
+    svg.append('g')
+        .attr('class', 'grid')
+        .attr('opacity', 0.1)
+        .call(d3.axisLeft(y).tickSize(-width).tickFormat(''));
+
+    // Zero line
+    svg.append('line')
+        .attr('x1', 0)
+        .attr('x2', width)
+        .attr('y1', y(0))
+        .attr('y2', y(0))
+        .attr('stroke', '#00d4ff')
+        .attr('stroke-width', 2);
+
+    // Tooltip for yearly chart
+    const yearlyTooltip = d3.select('body').append('div')
+        .attr('class', 'd3-tooltip-yearly')
+        .style('position', 'absolute')
+        .style('background', '#141414')
+        .style('border', '1px solid #00d4ff')
+        .style('padding', '10px')
+        .style('border-radius', '0')
+        .style('pointer-events', 'none')
+        .style('opacity', 0)
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '11px')
+        .style('color', '#e0e0e0')
+        .style('z-index', '10000');
+
+    // Bars
+    svg.selectAll('.bar')
+        .data(data.values)
+        .enter().append('rect')
+        .attr('class', 'bar')
+        .attr('x', (d, i) => x(data.labels[i]))
+        .attr('y', d => d >= 0 ? y(d) : y(0))
+        .attr('width', x.bandwidth())
+        .attr('height', d => Math.abs(y(d) - y(0)))
+        .attr('fill', d => d >= 0 ? '#00ff88' : '#ff3366')
+        .attr('opacity', 0.9)
+        .on('mouseover', function(event, d) {
+            d3.select(this).attr('opacity', 1);
+            yearlyTooltip.style('opacity', 1);
+        })
+        .on('mouseout', function() {
+            d3.select(this).attr('opacity', 0.9);
+            yearlyTooltip.style('opacity', 0);
+        })
+        .on('mousemove', function(event, d) {
+            const index = data.values.indexOf(d);
+            yearlyTooltip
+                .html(`
+                    <div style="margin-bottom: 5px; color: #00d4ff; font-weight: bold;">${data.labels[index]}</div>
+                    <div>Return: <span style="color: ${d >= 0 ? '#00ff88' : '#ff3366'}; font-weight: bold;">${d > 0 ? '+' : ''}${d.toFixed(2)}%</span></div>
+                `)
+                .style('left', (event.pageX + 15) + 'px')
+                .style('top', (event.pageY - 28) + 'px');
+        });
+
+    // Labels on bars
+    svg.selectAll('.label')
+        .data(data.values)
+        .enter().append('text')
+        .attr('class', 'label')
+        .attr('x', (d, i) => x(data.labels[i]) + x.bandwidth() / 2)
+        .attr('y', d => d >= 0 ? y(d) - 5 : y(0) + 15)
+        .attr('text-anchor', 'middle')
+        .attr('fill', '#e0e0e0')
+        .attr('font-family', 'IBM Plex Mono, monospace')
+        .attr('font-size', '12px')
+        .text(d => `${d > 0 ? '+' : ''}${d.toFixed(1)}%`);
+
+    // Axes
+    svg.append('g')
+        .attr('transform', `translate(0,${height})`)
+        .call(d3.axisBottom(x))
+        .style('color', '#999999')
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '14px');
+
+    svg.append('g')
+        .call(d3.axisLeft(y).tickFormat(d => `${d}%`))
+        .style('color', '#999999')
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '11px');
+
+        console.log('Yearly chart rendered successfully');
+    } catch (error) {
+        console.error('Error rendering yearly chart:', error);
+    }
+}
+
+// D3.js Quarterly Performance Chart
+function renderQuarterlyChart(data, sharedYDomain) {
+    try {
+        console.log('Rendering quarterly chart...');
+        const container = document.getElementById('quarterly-chart');
+        if (!container) {
+            console.error('Quarterly chart container not found');
+            return;
+        }
+        container.innerHTML = '';
+
+        if (data.labels.length === 0) {
+            console.warn('No quarterly data to display');
+            return;
+        }
+
+    // Use SAME margins as yearly chart (both 50 bottom) for alignment
+    const margin = {top: 20, right: 20, bottom: 50, left: 60};
+    const width = container.parentElement.offsetWidth - margin.left - margin.right;
+    const height = 400 - margin.top - margin.bottom;
+
+    console.log('Quarterly chart - container width:', container.parentElement.offsetWidth, 'calculated width:', width, 'height:', height);
+
+    const svg = d3.select('#quarterly-chart')
+        .append('svg')
+        .attr('width', width + margin.left + margin.right)
+        .attr('height', height + margin.top + margin.bottom)
+        .append('g')
+        .attr('transform', `translate(${margin.left},${margin.top})`);
+
+    // Use shared Y-axis domain
+    const x = d3.scaleBand()
+        .domain(data.labels)
+        .range([0, width])
+        .padding(0.2);
+
+    const y = d3.scaleLinear()
+        .domain(sharedYDomain)
+        .range([height, 0]);
+
+    // Grid
+    svg.append('g')
+        .attr('class', 'grid')
+        .attr('opacity', 0.1)
+        .call(d3.axisLeft(y).tickSize(-width).tickFormat(''));
+
+    // Zero line
+    svg.append('line')
+        .attr('x1', 0)
+        .attr('x2', width)
+        .attr('y1', y(0))
+        .attr('y2', y(0))
+        .attr('stroke', '#00d4ff')
+        .attr('stroke-width', 2);
+
+    // Tooltip for quarterly chart
+    const quarterlyTooltip = d3.select('body').append('div')
+        .attr('class', 'd3-tooltip-quarterly')
+        .style('position', 'absolute')
+        .style('background', '#141414')
+        .style('border', '1px solid #00d4ff')
+        .style('padding', '10px')
+        .style('border-radius', '0')
+        .style('pointer-events', 'none')
+        .style('opacity', 0)
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '11px')
+        .style('color', '#e0e0e0')
+        .style('z-index', '10000');
+
+    // Bars
+    svg.selectAll('.bar')
+        .data(data.values)
+        .enter().append('rect')
+        .attr('class', 'bar')
+        .attr('x', (d, i) => x(data.labels[i]))
+        .attr('y', d => d >= 0 ? y(d) : y(0))
+        .attr('width', x.bandwidth())
+        .attr('height', d => Math.abs(y(d) - y(0)))
+        .attr('fill', (d, i) => {
+            const isQTD = data.labels[i].includes('(QTD)');
+            if (isQTD) {
+                return d >= 0 ? '#00d4ff' : '#ff6600';
+            } else {
+                return d >= 0 ? '#00ff88' : '#ff3366';
+            }
+        })
+        .attr('opacity', 0.9)
+        .on('mouseover', function(event, d) {
+            d3.select(this).attr('opacity', 1);
+            quarterlyTooltip.style('opacity', 1);
+        })
+        .on('mouseout', function() {
+            d3.select(this).attr('opacity', 0.9);
+            quarterlyTooltip.style('opacity', 0);
+        })
+        .on('mousemove', function(event, d) {
+            const index = data.values.indexOf(d);
+            const isQTD = data.labels[index].includes('(QTD)');
+            const color = isQTD ? (d >= 0 ? '#00d4ff' : '#ff6600') : (d >= 0 ? '#00ff88' : '#ff3366');
+            quarterlyTooltip
+                .html(`
+                    <div style="margin-bottom: 5px; color: #00d4ff; font-weight: bold;">${data.labels[index]}</div>
+                    <div>Return: <span style="color: ${color}; font-weight: bold;">${d > 0 ? '+' : ''}${d.toFixed(2)}%</span></div>
+                    ${isQTD ? '<div style="color: #999999; font-size: 10px; margin-top: 3px;">Quarter-to-Date</div>' : ''}
+                `)
+                .style('left', (event.pageX + 15) + 'px')
+                .style('top', (event.pageY - 28) + 'px');
+        });
+
+    // Labels on bars
+    svg.selectAll('.label')
+        .data(data.values)
+        .enter().append('text')
+        .attr('class', 'label')
+        .attr('x', (d, i) => x(data.labels[i]) + x.bandwidth() / 2)
+        .attr('y', d => d >= 0 ? y(d) - 5 : y(0) + 15)
+        .attr('text-anchor', 'middle')
+        .attr('fill', '#e0e0e0')
+        .attr('font-family', 'IBM Plex Mono, monospace')
+        .attr('font-size', '11px')
+        .text(d => `${d > 0 ? '+' : ''}${d.toFixed(1)}%`);
+
+    // Axes
+    svg.append('g')
+        .attr('transform', `translate(0,${height})`)
+        .call(d3.axisBottom(x))
+        .style('color', '#999999')
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '11px')
+        .selectAll('text')
+        .attr('transform', 'rotate(-45)')
+        .style('text-anchor', 'end');
+
+    svg.append('g')
+        .call(d3.axisLeft(y).tickFormat(d => `${d}%`))
+        .style('color', '#999999')
+        .style('font-family', 'IBM Plex Mono, monospace')
+        .style('font-size', '11px');
+
+        console.log('Quarterly chart rendered successfully');
+    } catch (error) {
+        console.error('Error rendering quarterly chart:', error);
+    }
+}
+
+// D3.js Performance Summary Table with Metric Definitions
+function renderSummaryTable(data) {
+    const container = document.getElementById('summaryTable');
+    container.innerHTML = '';
+
+    // Metric definitions with tooltips
+    const metricDefinitions = {
+        'Recommendation': 'The ticker/asset held during this period',
+        'Trade_Count': 'Total number of days this asset was held',
+        'Average_ROI': 'Average daily return (%) while holding this asset',
+        'Total_ROI': 'Cumulative return (%) from all days holding this asset',
+        'Maximum_Roi': 'Best single-day return (%) for this asset',
+        'Minimum_ROI': 'Worst single-day return (%) for this asset',
+        'Median_Holding_Period': 'Median number of consecutive days held per trade'
+    };
+
+    // Clean column names for display
+    const columnNames = {
+        'Recommendation': 'Asset',
+        'Trade_Count': 'Days Held',
+        'Average_ROI': 'Avg Daily %',
+        'Total_ROI': 'Total %',
+        'Maximum_Roi': 'Best Day %',
+        'Minimum_ROI': 'Worst Day %',
+        'Median_Holding_Period': 'Median Hold (Days)'
+    };
+
+    if (data.length === 0) {
+        container.innerHTML = '<p style="color: #999999; text-align: center;">No performance data available</p>';
+        return;
+    }
+
+    // Define explicit column order
+    const columns = [
+        'Recommendation',
+        'Trade_Count',
+        'Average_ROI',
+        'Total_ROI',
+        'Maximum_Roi',
+        'Minimum_ROI',
+        'Median_Holding_Period'
+    ];
+
+    // Create table structure
+    const table = d3.select('#summaryTable')
+        .append('table')
+        .attr('class', 'performance-summary-table');
+
+    // Create header with tooltips
+    const thead = table.append('thead');
+    const headerRow = thead.append('tr');
+
+    columns.forEach(col => {
+        const th = headerRow.append('th')
+            .attr('class', 'summary-header')
+            .html(`
+                <div class="header-content">
+                    <span class="header-label">${columnNames[col] || col}</span>
+                    <span class="info-icon" title="${metricDefinitions[col] || ''}">ⓘ</span>
+                </div>
+                <div class="header-definition">${metricDefinitions[col] || ''}</div>
+            `);
+    });
+
+    // Create body
+    const tbody = table.append('tbody');
+
+    data.forEach((row, i) => {
+        const tr = tbody.append('tr')
+            .attr('class', `summary-row ${i % 2 === 0 ? 'even' : 'odd'}`);
+
+        columns.forEach(col => {
+            const cell = tr.append('td')
+                .attr('class', `summary-cell ${col.toLowerCase().replace('_', '-')}`);
+
+            const value = row[col];
+
+            // Special formatting
+            if (col === 'Recommendation') {
+                cell.html(`<span class="ticker-badge">${value}</span>`);
+            } else if (col.includes('ROI') || col.includes('Roi')) {
+                const numValue = parseFloat(value);
+                const colorClass = numValue >= 0 ? 'positive' : 'negative';
+                const formattedValue = numValue.toFixed(1);
+                cell.html(`<span class="metric-value ${colorClass}">${numValue >= 0 ? '+' : ''}${formattedValue}%</span>`);
+            } else {
+                cell.text(value);
+            }
+        });
+    });
+
+    console.log('Summary table rendered successfully');
+}
+
+function downloadResults() {
+    if (!resultsData) return;
+
+    let text = "=== BACKTESTING RESULTS ===\n\n";
+    text += "BACKTEST PERIOD:\n";
+    text += "-".repeat(50) + "\n";
+    text += `Start Date: ${resultsData.start_date}\n`;
+    text += `End Date: ${resultsData.end_date}\n\n`;
+    text += "TRADING LOGIC:\n";
+    text += "-".repeat(50) + "\n";
+    resultsData.conditions.forEach(([condition, result]) => {
+        text += `${condition} \` ${result}\n`;
+    });
+    text += "\n\nPERFORMANCE:\n";
+    text += "-".repeat(50) + "\n";
+    text += `Your Strategy Final Value: $${resultsData.final_value.toFixed(2)}\n`;
+    text += `Your Strategy ROI: ${resultsData.roi.toFixed(2)}%\n\n`;
+    text += "BENCHMARK COMPARISON (Buy & Hold):\n";
+    text += "-".repeat(50) + "\n";
+    for (const [symbol, data] of Object.entries(resultsData.benchmarks)) {
+        text += `${symbol}: $${data.final_value.toFixed(2)} (${data.roi.toFixed(2)}%)\n`;
+    }
+    text += `\nGenerated on: ${new Date().toLocaleString()}\n`;
+
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `backtest_results_${resultsData.start_date}_${resultsData.end_date}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+}
+</script>
+{% endblock %}

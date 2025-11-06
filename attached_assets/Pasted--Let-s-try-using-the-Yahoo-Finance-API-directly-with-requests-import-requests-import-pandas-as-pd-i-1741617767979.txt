@@ -1,0 +1,97 @@
+# Let's try using the Yahoo Finance API directly with requests
+import requests
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from datetime import datetime, timedelta
+import json
+
+# Function to calculate RSI
+def calculate_rsi(data, window=14):
+    # Calculate price changes
+    delta = data.diff()
+    
+    # Separate gains and losses
+    gain = delta.where(delta > 0, 0)
+    loss = -delta.where(delta < 0, 0)
+    
+    # Calculate average gain and loss over the specified window
+    avg_gain = gain.rolling(window=window).mean()
+    avg_loss = loss.rolling(window=window).mean()
+    
+    # Calculate relative strength (RS)
+    rs = avg_gain / avg_loss
+    
+    # Calculate RSI
+    rsi = 100 - (100 / (1 + rs))
+    
+    return rsi
+
+# Try to get QQQ data using a different method
+try:
+    # Use Yahoo Finance API directly
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/QQQ"
+    params = {
+        "interval": "1d",
+        "range": "3mo"  # Get 3 months of data
+    }
+    
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+    }
+    
+    response = requests.get(url, params=params, headers=headers)
+    data = response.json()
+    
+    # Check if we have valid data
+    if 'chart' in data and 'result' in data['chart'] and data['chart']['result']:
+        result = data['chart']['result'][0]
+        
+        # Extract timestamp and close prices
+        timestamps = result['timestamp']
+        close_prices = result['indicators']['quote'][0]['close']
+        
+        # Create DataFrame
+        df = pd.DataFrame({
+            'Date': [datetime.fromtimestamp(ts) for ts in timestamps],
+            'Close': close_prices
+        })
+        
+        # Set Date as index
+        df.set_index('Date', inplace=True)
+        
+        print("Data successfully retrieved")
+        print(f"Data shape: {df.shape}")
+        print("\
+Last 5 days of data:")
+        print(df.tail())
+        
+        # Calculate 10-day RSI
+        df['RSI_10'] = calculate_rsi(df['Close'], window=10)
+        
+        # Get the latest RSI value
+        latest_rsi = df['RSI_10'].iloc[-1]
+        
+        print(f"\
+Latest 10-day RSI for QQQ: {latest_rsi:.2f}")
+        
+        # Plot the RSI
+        plt.figure(figsize=(12, 6))
+        plt.plot(df.index[-30:], df['RSI_10'].iloc[-30:], label='10-day RSI')
+        plt.axhline(y=70, color='r', linestyle='--', label='Overbought (70)')
+        plt.axhline(y=30, color='g', linestyle='--', label='Oversold (30)')
+        plt.title('QQQ 10-day RSI')
+        plt.xlabel('Date')
+        plt.ylabel('RSI')
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+        plt.show()
+        
+    else:
+        print("No valid data found in the response")
+        print("Response content:", data)
+        
+except Exception as e:
+    print(f"Error: {e}")
+    print("Let's try another approach")
